@@ -26,10 +26,24 @@ jobs:
         run: python -m pip install git+https://github.com/townlight/core.git@3021821bf9a92c790a399ad12aed821d65b09105
       - name: Install component and test tools
         run: python -m pip install -e ".[dev]" pytest
+      - name: Restore cached PostGIS bundle
+        id: postgis-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+          key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
       - name: Prepare isolated Windows PostgreSQL fixture
         working-directory: .
         shell: pwsh
+        env:
+          POSTGIS_BUNDLE_PATH: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
         run: ./.github/scripts/prepare-windows-test-db.ps1 -WithVector -WithPostgis
+      - name: Save PostGIS bundle to the CI cache
+        if: steps.postgis-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+          key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
       - name: Migrate isolated geographic test database
         shell: pwsh
         run: |
