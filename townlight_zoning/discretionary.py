@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """Cited standards and process explanation for variances, CUPs and nonconformity.
 
 What this answers, using only rules the deployment has actually loaded:

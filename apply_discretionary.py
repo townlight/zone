@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """One-shot edit: expose cited variance/CUP explanation and nonconformity flags.
 
 Adds one API route and one public page section over the existing rule/parcel
