@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """One-shot edit: seed the fixture rule database before exercising citations.
 
 A configured rule database starts empty by design (rules are loaded explicitly,

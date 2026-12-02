@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """One-shot edit: add the cited standards/process panel to the Zoning public page.
 
 Adds a static, honest explanation panel (no client-side data source, no new
