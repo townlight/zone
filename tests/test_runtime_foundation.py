@@ -21,7 +21,7 @@ def test_pyproject_uses_published_townlight_core_release_wheel() -> None:
     dependencies = data["project"]["dependencies"]
 
     assert data["tool"]["hatch"]["metadata"]["allow-direct-references"] is True
-    assert "townlight-core==1.3.0.dev2" in dependencies
+    assert "townlight-core==1.3.0.dev3" in dependencies
     assert not any("civiccore" in item or "@main" in item for item in dependencies)
 
 
