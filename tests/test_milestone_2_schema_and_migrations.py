@@ -208,7 +208,7 @@ def test_alembic_command_upgrades_real_pgvector_database() -> None:
                 ).scalars()
             )
 
-        assert townlight_core_revision == "townlight_core_0009"
+        assert townlight_core_revision == "townlight_core_0013"
         assert townlight_zoning_revision == "townlight_zoning_0006"
         assert townlight_zoning_tables == set(CANONICAL_TABLES) | {
             'question_events',
