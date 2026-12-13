@@ -3,10 +3,10 @@ from __future__ import annotations
 import uuid
 from typing import ClassVar
 
-from townlight_core.db import Base
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
+from townlight_core.db import Base
 
 
 class TimestampMixin:
