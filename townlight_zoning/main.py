@@ -4,6 +4,10 @@ import os
 from dataclasses import dataclass
 from typing import Annotated
 
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
 from townlight_core import __version__ as TOWNLIGHT_CORE_VERSION
 from townlight_core.auth import (
     TrustedHeaderAuthConfig,
@@ -11,12 +15,9 @@ from townlight_core.auth import (
     enforce_trusted_proxy_source,
     load_trusted_header_auth_config,
 )
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel, Field
 
 from townlight_zoning import __version__
+from townlight_zoning.discretionary import Unavailable, explain, nonconformity_review_note
 from townlight_zoning.parcel_lookup import ParcelLookupError, ParcelLookupRepository, lookup_parcel
 from townlight_zoning.public_ui import render_public_lookup_page
 from townlight_zoning.qa import answer_zoning_question
@@ -27,7 +28,6 @@ from townlight_zoning.rule_lookup import (
     lookup_dimensional_rule,
     lookup_use_rule,
 )
-from townlight_zoning.discretionary import (Unavailable, explain, nonconformity_review_note)
 from townlight_zoning.staff_context import classify_for_planner_review, get_staff_precedent
 from townlight_zoning.staff_ui import render_staff_workspace_page
 from townlight_zoning.staff_workflows import StaffWorkflowStore
@@ -324,8 +324,9 @@ def discretionary_explanation(request: DiscretionaryExplanationRequest) -> dict[
 def _process_source(section):
     if not section:
         return None
-    import townlight_code.main as code
     from datetime import date
+
+    import townlight_code.main as code
     try:
         lookup = code.SECTION_STORE.lookup_section(section, as_of=date.today())
         source = code._get_source_store().get(lookup["version"]["source_id"])

@@ -8,8 +8,9 @@ is explicitly unavailable.
 
 Synthetic fixture rules only (the package's own sample dataset).
 """
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
+
 from townlight_zoning.main import app
 
 
@@ -152,13 +153,15 @@ def test_public_page_states_the_process_boundary(client):
 
 
 def test_process_source_is_required_even_without_dimensional_rules():
-    from townlight_zoning.discretionary import explain as domain_explain, Unavailable
+    from townlight_zoning.discretionary import Unavailable
+    from townlight_zoning.discretionary import explain as domain_explain
     result=domain_explain('variance',repository=None,zone_code='AUDIT-ZONE')
     assert isinstance(result,Unavailable)
 
 
 def test_two_jurisdictions_changed_missing_and_unrelated_process_sources():
-    from townlight_zoning.discretionary import explain as domain_explain, Unavailable
+    from townlight_zoning.discretionary import Unavailable
+    from townlight_zoning.discretionary import explain as domain_explain
     for section,text in [('A 6','Variance review by the synthetic A board.'),('B 9','Variance review by the synthetic B council.')]:
         result=domain_explain('variance',repository=None,process_source={
             'status':'ok','citation':{'section_number':section,'body_text':text}})
