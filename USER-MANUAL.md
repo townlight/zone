@@ -484,4 +484,4 @@ This edition is authored from the immutable corresponding-source companion, the 
 
 - [Workflow matrix](https://townlight.github.io/reference/workflow-matrix.json)
 
-- [Full Apache-2.0 text](https://townlight.github.io/reference/Apache-2.0.txt)
+- [Full Apache-2.0 text](https://townlight.github.io/reference/APACHE-2.0.txt)
