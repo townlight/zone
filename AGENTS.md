@@ -10,7 +10,7 @@ Preserve actual product requirements, required CI/release checks, security/data
 safeguards and installed acceptance. Reuse unaffected evidence with its limits.
 
 Current distribution: `townlight-zoning` 0.2.3; principal import:
-`townlight_zoning`. Shared dependency: `townlight-core==1.3.0.dev5` (the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4; unreleased `main` pins 1.3.0.dev5). Use the exact
+`townlight_zoning`. Shared dependency: `townlight-core==1.3.0.dev6` (the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4; unreleased `main` pins 1.3.0.dev6). Use the exact
 coordinated source pins and local candidate wheels in the README; never fabricate
 renamed historical release URLs. Source tests do not establish installed acceptance
 or publication. The original [agent contract](docs/history/pre-naming-2026-11/AGENTS.md)
@@ -51,7 +51,7 @@ authorize importing an unused capability.
 
 - `townlight_zoning/agent_ready.py` mounts the shared `townlight-core` Agent-Ready runtime (Level 3 on unreleased `main`; tagged Windows 1.13.0.3 is Level 1).
 - Keep `PUBLIC_ROUTES`, `_EXCLUDED_PREFIXES`, `_OPENAPI_DENIED_PREFIXES`, `_DENIED_PREFIXES`, `allow_robot_paths`, and `disallow_robot_paths` in sync with `docs/AGENT-API.md` and `docs/llms.txt`.
-- The five lookup/question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, `questions/answer`) have no login check and open or write `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` when configured; they stay excluded from public routes and blocked for agent tokens. Staff API routes require trusted staff proxy headers; the staff shell page has no login check.
+- The lookup/question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, `questions/answer`) stay excluded from public routes and blocked for agent tokens. `rules/use`, `rules/dimensional`, and `standards/process-explanation` require trusted staff proxy headers (`X-Townlight-Zoning-Principal` and `X-Townlight-Zoning-Role` with role `planner`, `staff`, or `zoning_admin`) from `TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS` (loopback by default). `parcels/lookup` and `questions/answer` stay reachable without login for the public page and use the sample dataset only; they open or write `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` only for callers presenting trusted staff proxy headers. The staff shell page (`/townlight_zoning/staff`) and staff API routes require trusted staff proxy headers.
 - Operator controls require trusted staff proxy headers (`X-Townlight-Zoning-Principal` and `X-Townlight-Zoning-Role` with role `planner`, `staff`, or `zoning_admin`) from `TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS` (loopback by default).
 - Verify with `scripts/verify-docs.sh`, `scripts/verify-release.sh`, `pytest tests/test_agent_ready.py -q`, `agent_check.py verify-manifest install-manifest.json`, and Draft 2020-12 schema validation.
 

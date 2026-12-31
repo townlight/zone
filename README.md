@@ -199,7 +199,7 @@ Townlight Zoning implements the [ForkCommons Agent-Ready Standard v1.0](https://
 - Agents and crawlers can read a machine-readable map of the public surface (`/robots.txt`, `/llms.txt`, and `/api/v1/public/openapi.json`) when public agent access is on (the default).
 - Public discovery and the stateless public planner-review classifier (`POST /api/v1/townlight_zoning/planner-review/classify`) share one per-client rate limit and one operator OFF switch. Turning public agent access off returns `403 public_agents_disabled` on those shared public routes (`/`, `/townlight_zoning`, and the public planner-review classifier) for human visitors too; `/health` and `/robots.txt` remain available.
 - Delegated agents are off by default. An operator enables them and mints scoped Bearer tokens through the operator API; every authenticated MCP call except `ping` (which is only counted) is recorded in the bounded audit log and revocation takes effect immediately.
-- The deterministic lookup and question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, and `questions/answer`), the staff workflow shell and staff APIs, the Agent Access controls, and API docs are blocked for agent tokens. The five lookup/question routes have no login check, with or without a database; when `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is configured they open the configured database (creating or reading parcel, rule, and question-ledger tables, and recording resident answers in the question ledger); without it they use the sample dataset. The staff shell page has no login check and the staff API routes require trusted staff proxy headers; restrict them at the gateway. The public page needs `parcels/lookup` and `questions/answer`. If you use that page, add a rate limit at the gateway. Do not block them.
+- The deterministic lookup and question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, and `questions/answer`), the staff workflow shell and staff APIs, the Agent Access controls, and API docs are blocked for agent tokens. `rules/use`, `rules/dimensional`, and `standards/process-explanation` require trusted staff proxy headers (`X-Townlight-Zoning-Principal` and `X-Townlight-Zoning-Role` with role `planner`, `staff`, or `zoning_admin`) from `TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS` (loopback by default). `parcels/lookup` and `questions/answer` stay reachable without login for the public page and use the sample dataset only; they open or write the configured `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` database (creating or reading parcel, rule, and question-ledger tables, and recording resident answers in the question ledger) only for callers presenting trusted staff proxy headers. The staff shell page (`/townlight_zoning/staff`) and the staff API routes require trusted staff proxy headers. The public page needs `parcels/lookup` and `questions/answer`. If you use that page, add a rate limit at the gateway. Do not block them.
 
 ### Technical surface (unreleased `main`)
 
@@ -229,7 +229,7 @@ flowchart LR
     Client --> MCP[Delegated MCP: POST /api/v1/agent/mcp]
     Discovery --> Policy[Public policy gate and shared rate limiter]
     Public --> Policy
-    Policy --> Core[Townlight Core 1.3.0.dev5 agent_ready runtime]
+    Policy --> Core[Townlight Core 1.3.0.dev6 agent_ready runtime]
     Lookup --> HumanGate[Human-only gate: blocks delegated agent tokens]
     Staff --> HumanGate
     Operator --> StaffProxy[Trusted staff proxy headers]
@@ -560,13 +560,13 @@ with your locally built wheel directory from the matching pinned source and veri
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 $wheelDir = (Resolve-Path '<built-wheel-directory>').Path
-python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev5-py3-none-any.whl')
+python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev6-py3-none-any.whl')
 python -m pip install (Join-Path $wheelDir 'townlight_zoning-0.2.3-py3-none-any.whl')
 python -c "import townlight_zoning; from importlib.metadata import version; print(version('townlight-zoning'))"
 ```
 
 Expected principal import: `townlight_zoning`; expected distribution version:
-`0.2.3`. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade. This source package installation pins Townlight Core 1.3.0.dev5; the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4.
+`0.2.3`. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade. This source package installation pins Townlight Core 1.3.0.dev6; the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4.
 
 ## License and responsible use
 
