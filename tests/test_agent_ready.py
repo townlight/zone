@@ -156,6 +156,8 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     assert "have no login check and are blocked for agent Bearer tokens" in llms.text
     assert "When `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is configured they open the configured database" in llms.text
     assert "recording resident answers in the question ledger" in llms.text
+    assert "The public page needs `parcels/lookup` and `questions/answer`." in llms.text
+    assert "If you use that page, add a rate limit at the gateway. Do not block them." in llms.text
     assert (
         "API docs (`/openapi.json`, `/docs`, `/redoc`, `/docs/oauth2-redirect`) are "
         "blocked for agent Bearer tokens." in llms.text
@@ -417,6 +419,43 @@ def test_delegated_mcp_lifecycle_audit_and_revocation() -> None:
     )
     assert after_revoke.status_code == 401
     assert after_revoke.json()["error"]["code"] == "agent_token_revoked"
+
+
+def test_openapi_denied_prefixes_guard_blocks_excluded_routes_under_wider_allowlist() -> None:
+    from townlight_core.agent_ready.openapi import build_public_openapi
+
+    from townlight_zoning.agent_ready import _OPENAPI_DENIED_PREFIXES
+
+    probe = FastAPI()
+    denied_paths = (
+        "/api/v1/townlight_zoning/parcels/lookup",
+        "/api/v1/townlight_zoning/rules/use",
+        "/api/v1/townlight_zoning/rules/dimensional",
+        "/api/v1/townlight_zoning/standards/process-explanation",
+        "/api/v1/townlight_zoning/questions/answer",
+        "/api/v1/townlight_zoning/staff/questions/answer",
+        "/townlight_zoning/staff",
+    )
+    for path in denied_paths:
+        probe.add_api_route(path, lambda: {"ok": True}, methods=["GET"])
+
+    unprotected = build_public_openapi(
+        probe,
+        allowed_exact=PUBLIC_ROUTES,
+        allowed_prefixes=("/townlight_zoning", "/api/v1/townlight_zoning"),
+        denied_prefixes=(),
+    )
+    assert set(unprotected["paths"]) == set(denied_paths)
+
+    protected = build_public_openapi(
+        probe,
+        allowed_exact=PUBLIC_ROUTES,
+        allowed_prefixes=("/townlight_zoning", "/api/v1/townlight_zoning"),
+        denied_prefixes=_OPENAPI_DENIED_PREFIXES,
+    )
+    assert protected["paths"] == {}
+    for path in denied_paths:
+        assert path not in protected["paths"], path
 
 
 def test_human_only_gate_blocks_agent_tokens_on_excluded_and_control_routes() -> None:

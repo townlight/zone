@@ -186,14 +186,14 @@ The drawing shows the principal staff/evidence path. Native commands carry trust
 
 ## Agent-Ready Standard v1.0
 
-Townlight Zoning implements the [ForkCommons Agent-Ready Standard v1.0](https://github.com/forkcommons/.github/blob/main/docs/AGENT-READY-STANDARD.md) on unreleased `main` (Level 3). The Windows 1.13.0.3 MSI is Level 1: it ships Townlight Zoning 0.2.3 with Townlight Core 1.3.0.dev4 and does not include the discovery or delegated-agent endpoints.
+Townlight Zoning implements the [ForkCommons Agent-Ready Standard v1.0](https://github.com/forkcommons/.github/blob/main/docs/AGENT-READY-STANDARD.md) on unreleased `main` (Level 3). The Windows 1.13.0.3 MSI is Level 1: it ships Townlight Zoning 0.2.3 with Townlight Core 1.3.0.dev4 and does not include the discovery or delegated-agent endpoints. These endpoints are in the standalone Zoning app, not in the installed desktop app.
 
 ### What this means in plain language
 
 - Agents and crawlers can read a machine-readable map of the public surface (`/robots.txt`, `/llms.txt`, and `/api/v1/public/openapi.json`) when public agent access is on (the default).
-- Public discovery and the stateless public planner-review classifier (`POST /api/v1/townlight_zoning/planner-review/classify`) share one per-client rate limit and one operator OFF switch. Turning public agent access off returns `403 public_agents_disabled` on those shared public routes for human visitors too; `/health` and `/robots.txt` remain available.
+- Public discovery and the stateless public planner-review classifier (`POST /api/v1/townlight_zoning/planner-review/classify`) share one per-client rate limit and one operator OFF switch. Turning public agent access off returns `403 public_agents_disabled` on those shared public routes (`/`, `/townlight_zoning`, and the public planner-review classifier) for human visitors too; `/health` and `/robots.txt` remain available.
 - Delegated agents are off by default. An operator enables them and mints scoped Bearer tokens through the operator API; every authenticated MCP call except `ping` (which is only counted) is recorded in the bounded audit log and revocation takes effect immediately.
-- The deterministic lookup and question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, and `questions/answer`), the staff workflow shell and staff APIs, the Agent Access controls, and API docs are blocked for agent tokens. The five lookup/question routes have no login check, with or without a database; when `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is configured they open the configured database (creating or reading parcel, rule, and question-ledger tables, and recording resident answers in the question ledger); without it they use the sample dataset. The staff shell page has no login check and the staff API routes require trusted staff proxy headers; restrict them at the gateway.
+- The deterministic lookup and question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, and `questions/answer`), the staff workflow shell and staff APIs, the Agent Access controls, and API docs are blocked for agent tokens. The five lookup/question routes have no login check, with or without a database; when `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is configured they open the configured database (creating or reading parcel, rule, and question-ledger tables, and recording resident answers in the question ledger); without it they use the sample dataset. The staff shell page has no login check and the staff API routes require trusted staff proxy headers; restrict them at the gateway. The public page needs `parcels/lookup` and `questions/answer`. If you use that page, add a rate limit at the gateway. Do not block them.
 
 ### Technical surface (unreleased `main`)
 
@@ -227,10 +227,11 @@ flowchart LR
     Lookup --> HumanGate[Human-only gate: blocks delegated agent tokens]
     Staff --> HumanGate
     Operator --> StaffProxy[Trusted staff proxy headers]
+    Operator --> HumanGate
     MCP --> Store[AgentAccessStore sidecar: townlight-zoning.json]
 ```
 
-The Windows 1.13.0.3 MSI (Level 1) ships the deterministic FastAPI module without the discovery, policy, or delegated-agent endpoints.
+The Windows 1.13.0.3 MSI (Level 1) ships the deterministic FastAPI module without the discovery, policy, or delegated-agent endpoints. These endpoints are in the standalone Zoning app, not in the installed desktop app.
 
 ## Discretionary processes and staff review
 

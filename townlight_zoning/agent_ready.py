@@ -195,7 +195,9 @@ def _make_llms_wrapper(original: Any) -> Any:
             "blocked for agent Bearer tokens. When `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is "
             "configured they open the configured database (creating or reading parcel, rule, "
             "and question-ledger tables, and recording resident answers in the question "
-            "ledger); without it they use the sample dataset. Restrict them at the gateway.\n"
+            "ledger); without it they use the sample dataset. Restrict them at the gateway. "
+            "The public page needs `parcels/lookup` and `questions/answer`. If you use that "
+            "page, add a rate limit at the gateway. Do not block them.\n"
             "- API docs (`/openapi.json`, `/docs`, `/redoc`, `/docs/oauth2-redirect`) are "
             "blocked for agent Bearer tokens.",
         )
@@ -243,8 +245,8 @@ def _request_app_paths(request: Request) -> tuple[str, str]:
     if is_public_agent_read_path(route_path):
         return route_path, route_path
     raw_path = route_path.removesuffix("\n")
-    # Spare normalization guard: get_route_path already strips root_path and
-    # leading slashes, but keep this defensive for odd ASGI root_path values.
+    # Spare normalization guard: get_route_path already strips root_path; keep the
+    # leading-slash normalization defensive for odd ASGI root_path values.
     app_path = "/" + raw_path.lstrip("/")
     return raw_path, app_path
 
