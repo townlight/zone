@@ -24,6 +24,7 @@ Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 sup
   - <a href="https://townlight.github.io/manuals/zoning.html#daily-workflow" id="toc-daily-workflow">Daily workflow</a>
   - <a href="https://townlight.github.io/manuals/zoning.html#connected-workflows" id="toc-connected-workflows">Connected workflows</a>
   - <a href="https://townlight.github.io/manuals/zoning.html#architecture" id="toc-architecture">Architecture</a>
+  - <a href="https://townlight.github.io/manuals/zoning.html#agent-ready-standard-v10" id="toc-agent-ready-standard-v10">Agent-Ready Standard v1.0</a>
   - <a href="https://townlight.github.io/manuals/zoning.html#discretionary-processes-and-staff-review" id="toc-discretionary-processes-and-staff-review">Discretionary processes and staff review</a>
   - <a href="https://townlight.github.io/manuals/zoning.html#technical-specifications" id="toc-technical-specifications">Technical specifications</a>
   - <a href="https://townlight.github.io/manuals/zoning.html#configuration-and-administration" id="toc-configuration-and-administration">Configuration and administration</a>
@@ -59,6 +60,7 @@ The release acceptance summary and corresponding-source archive identify the exa
 - [Daily workflow](https://townlight.github.io/manuals/zoning.html#daily-workflow)
 - [Connected workflows](https://townlight.github.io/manuals/zoning.html#connected-workflows)
 - [Architecture](https://townlight.github.io/manuals/zoning.html#architecture)
+- [Agent-Ready Standard v1.0](https://townlight.github.io/manuals/zoning.html#agent-ready-standard-v10)
 - [Discretionary processes and staff review](https://townlight.github.io/manuals/zoning.html#discretionary-processes-and-staff-review)
 - [Technical specifications](https://townlight.github.io/manuals/zoning.html#technical-specifications)
 - [Configuration and administration](https://townlight.github.io/manuals/zoning.html#configuration-and-administration)
@@ -181,6 +183,54 @@ The accepted path is local GeoJSON/PostGIS. It does not establish every ArcGIS, 
 </figure>
 
 The drawing shows the principal staff/evidence path. Native commands carry trusted identity to Python business services; PostgreSQL and retained original files hold durable state. A downstream copy does not silently transfer decision authority. Station has its own configured authority/media boundary, database and mutable files. The connected-workflow text supplies the drawing’s reading order and accessibility alternative.
+
+## Agent-Ready Standard v1.0
+
+Townlight Zoning implements the [ForkCommons Agent-Ready Standard v1.0](https://github.com/forkcommons/.github/blob/main/docs/AGENT-READY-STANDARD.md) on unreleased `main` (Level 3). The Windows 1.13.0.3 MSI is Level 1: it ships Townlight Zoning 0.2.3 with Townlight Core 1.3.0.dev4 and does not include the discovery or delegated-agent endpoints.
+
+### What this means in plain language
+
+- Agents and crawlers can read a machine-readable map of the public surface (`/robots.txt`, `/llms.txt`, and `/api/v1/public/openapi.json`) when public agent access is on (the default).
+- Public discovery and the stateless public planner-review classifier (`POST /api/v1/townlight_zoning/planner-review/classify`) share one per-client rate limit and one operator OFF switch. Turning public agent access off returns `403 public_agents_disabled` on those shared public routes for human visitors too; `/health` and `/robots.txt` remain available.
+- Delegated agents are off by default. An operator enables them and mints scoped Bearer tokens through the operator API; every authenticated MCP call except `ping` (which is only counted) is recorded in the bounded audit log and revocation takes effect immediately.
+- The deterministic lookup and question routes (`parcels/lookup`, `rules/use`, `rules/dimensional`, `standards/process-explanation`, and `questions/answer`), the staff workflow shell and staff APIs, the Agent Access controls, and API docs are blocked for agent tokens. The five lookup/question routes have no login check, with or without a database; when `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is configured they open the configured database (creating or reading parcel, rule, and question-ledger tables, and recording resident answers in the question ledger); without it they use the sample dataset. The staff shell page has no login check and the staff API routes require trusted staff proxy headers; restrict them at the gateway.
+
+### Technical surface (unreleased `main`)
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| `GET /health` | Liveness probe (`status`, `service`, `version`, `townlight_core_version`); exempt from the public rate limit and OFF switch |
+| `GET /robots.txt` | Crawler rules with `Content-Signal` matching active policy and `Allow` before `Disallow`; `/townlight_zoning` is allowed by default without an explicit `Allow` prefix that would overlap `/townlight_zoning/staff` |
+| `GET /llms.txt` | Plain-Markdown overview, public routes, operator controls, and human-only gates |
+| `GET /api/v1/public/openapi.json` | Filtered OpenAPI 3.1 schema containing only the public GET routes (`/health`, `/`, `/townlight_zoning`) |
+| `POST /api/v1/agent/mcp` | JSON-RPC 2.0 MCP endpoint (tool `zoning_health`) for scoped `Authorization: Bearer tl_agent_...` tokens when delegated access is enabled |
+| `/api/v1/agent/policy`, `/api/v1/agent/tokens`, `/api/v1/agent/audit` | Operator controls; require trusted staff proxy headers (`X-Townlight-Zoning-Principal` and `X-Townlight-Zoning-Role` with role `planner`, `staff`, or `zoning_admin`) from `TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS` (loopback by default) |
+
+- Policy environment variables use the `TOWNLIGHT_ZONING_` prefix (`TOWNLIGHT_ZONING_PUBLIC_AGENTS_ENABLED`, `TOWNLIGHT_ZONING_AI_TRAINING_ALLOWED`, `TOWNLIGHT_ZONING_DELEGATED_AGENTS_ENABLED`, and the rate-limit environment variable documented in `docs/AGENT-API.md`). Invalid on/off values fail closed. An invalid rate limit uses 60.
+- The Agent Access sidecar resolves to `TOWNLIGHT_ZONING_AGENT_ACCESS_PATH`, `TOWNLIGHT_PROFILE_ROOT/agent-access/townlight-zoning.json`, a per-process temporary file when `TOWNLIGHT_ZONING_TESTING=1`, `%LOCALAPPDATA%\CivicSuite\agent-access\townlight-zoning.json` on Windows, or `~/.local/state/townlight/agent-access/townlight-zoning.json` on Linux/macOS.
+- The excluded lookup, question, and staff routes (`POST /api/v1/townlight_zoning/parcels/lookup`, `POST /api/v1/townlight_zoning/rules/use`, `POST /api/v1/townlight_zoning/rules/dimensional`, `POST /api/v1/townlight_zoning/standards/process-explanation`, `POST /api/v1/townlight_zoning/questions/answer`, `GET /townlight_zoning/staff`, and `/api/v1/townlight_zoning/staff/*`) are excluded from the public OpenAPI schema, the public routes list in `/llms.txt`, `/robots.txt` allow rules, the public-agent OFF switch, and the public rate limit.
+- Full API details are in [docs/AGENT-API.md](docs/AGENT-API.md).
+
+### Architecture
+
+```mermaid
+flowchart LR
+    Client[Browser, human visitor, or agent] --> Discovery[Discovery: robots.txt, llms.txt, public OpenAPI]
+    Client --> Public[Public routes: /, /townlight_zoning, planner-review/classify]
+    Client --> Lookup[Lookup and question routes: parcels, rules, standards, questions]
+    Client --> Staff[Staff shell and staff APIs]
+    Client --> Operator[Operator controls: /api/v1/agent/policy, tokens, audit]
+    Client --> MCP[Delegated MCP: POST /api/v1/agent/mcp]
+    Discovery --> Policy[Public policy gate and shared rate limiter]
+    Public --> Policy
+    Policy --> Core[Townlight Core 1.3.0.dev5 agent_ready runtime]
+    Lookup --> HumanGate[Human-only gate: blocks delegated agent tokens]
+    Staff --> HumanGate
+    Operator --> StaffProxy[Trusted staff proxy headers]
+    MCP --> Store[AgentAccessStore sidecar: townlight-zoning.json]
+```
+
+The Windows 1.13.0.3 MSI (Level 1) ships the deterministic FastAPI module without the discovery, policy, or delegated-agent endpoints.
 
 ## Discretionary processes and staff review
 
