@@ -3,6 +3,14 @@
 > Windows delivery: this package is included in [MSI 1.7.0.1](https://github.com/townlight/townlight/releases/tag/townlight-beta-1-windows-1.7.0.1); [installed acceptance](https://github.com/townlight/townlight/releases/download/townlight-beta-1-windows-1.7.0.1/ACCEPTANCE-Windows-1.7.0.1.md) applies only to the identified artifact. Earlier entries retain their original release context.
 
 
+## [Unreleased]
+
+- Add ForkCommons Agent-Ready Standard v1.0 runtime wiring (`townlight_zoning/agent_ready.py`): `/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`, public-agent policy and shared rate limit, operator policy/token/audit endpoints, `POST /api/v1/agent/mcp` (tool `zoning_health`), and human-only gates for lookup/question routes, staff routes, operator controls, and API docs.
+- Add `install-manifest.json` (Level 1 tagged Windows 1.13.0.3, Level 3 unreleased `main`), `docs/AGENT-API.md`, and `docs/llms.txt`.
+- Pin `townlight-core==1.3.0.dev5`, raise the FastAPI lower bound to `>=0.135.0,<1.0.0`, and add a SHA-pinned `agent-manifest` CI job.
+- Update README, user manual, landing page, `AGENTS.md`, and `verify-docs.sh`; add `tests/conftest.py` and `tests/test_agent_ready.py`.
+
+
 ## [0.2.3] - Unreleased naming candidate
 
 - License note: versions already released keep the license they shipped with (AGPL-3.0-only); new versions are Apache-2.0 for code and CC BY 4.0 for documents.

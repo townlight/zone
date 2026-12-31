@@ -45,6 +45,11 @@ required=(
   "MILESTONE_8_DONE.md"
   "PRODUCTION_DEPTH_PARCEL_RULE_PERSISTENCE_DONE.md"
   "PRODUCTION_DEPTH_QUESTION_LEDGER_DONE.md"
+  "install-manifest.json"
+  "docs/AGENT-API.md"
+  "docs/llms.txt"
+  "townlight_zoning/agent_ready.py"
+  "tests/test_agent_ready.py"
 )
 
 echo "==> Required-artifact check"
@@ -81,6 +86,79 @@ for file in "${current_files[@]}"; do
       exit 1
     fi
   done
+done
+
+for file in README.md README.txt USER-MANUAL.md USER-MANUAL.txt; do
+  if ! grep -Fq "Windows 1.13.0.3 current release" "$file"; then
+    echo "FAIL: missing current release heading in $file" >&2
+    exit 1
+  fi
+  if ! grep -Fq "Agent-Ready Standard v1.0" "$file"; then
+    echo "FAIL: missing Agent-Ready Standard v1.0 section in $file" >&2
+    exit 1
+  fi
+done
+for file in README.md USER-MANUAL.md; do
+  if ! grep -Fq "Townlight Zoning implements the" "$file"; then
+    echo "FAIL: missing Agent-Ready implementation statement in $file" >&2
+    exit 1
+  fi
+  if ! grep -Fq "ForkCommons Agent-Ready Standard v1.0" "$file"; then
+    echo "FAIL: missing ForkCommons Agent-Ready Standard v1.0 link in $file" >&2
+    exit 1
+  fi
+  if ! grep -Fq "## Agent-Ready Standard v1.0" "$file"; then
+    echo "FAIL: missing Agent-Ready Standard v1.0 heading in $file" >&2
+    exit 1
+  fi
+done
+if ! awk '/^## Architecture$/{r=NR} /^## Agent-Ready Standard v1\.0$/{a=NR} /^## Discretionary processes and staff review$/{d=NR} END{exit !(r && a && d && r < a && a < d)}' README.md; then
+  echo "FAIL: README.md Agent-Ready section placement" >&2
+  exit 1
+fi
+if ! awk '/^## Architecture$/{r=NR} /^## Agent-Ready Standard v1\.0$/{a=NR} /^## Discretionary processes and staff review$/{d=NR} END{exit !(r && a && d && r < a && a < d)}' USER-MANUAL.md; then
+  echo "FAIL: USER-MANUAL.md Agent-Ready section placement" >&2
+  exit 1
+fi
+if ! awk '/^Architecture$/{r=NR} /^Agent-Ready Standard v1\.0$/{a=NR} /^Discretionary processes and staff review$/{d=NR} END{exit !(r && a && d && r < a && a < d)}' README.txt; then
+  echo "FAIL: README.txt Agent-Ready section placement" >&2
+  exit 1
+fi
+if ! awk '/^Architecture$/{r=NR} /^Agent-Ready Standard v1\.0$/{a=NR} /^Discretionary processes and staff review$/{d=NR} END{exit !(r && a && d && r < a && a < d)}' USER-MANUAL.txt; then
+  echo "FAIL: USER-MANUAL.txt Agent-Ready section placement" >&2
+  exit 1
+fi
+for file in README.md USER-MANUAL.md; do
+  if ! awk '/^## Contents$/{c=NR} /^- \[Architecture\]/{r=NR} /^- \[Agent-Ready Standard v1\.0\]/{a=NR} /^- \[Discretionary processes and staff review\]/{d=NR} END{exit !(c && r && a && d && c < r && r < a && a < d)}' "$file"; then
+    echo "FAIL: $file Contents Agent-Ready entry placement" >&2
+    exit 1
+  fi
+  if ! awk '/id="toc-architecture"/{r=NR} /id="toc-agent-ready-standard-v10"/{a=NR} /id="toc-discretionary-processes-and-staff-review"/{d=NR} END{exit !(r && a && d && r < a && a < d)}' "$file"; then
+    echo "FAIL: $file top TOC Agent-Ready entry placement" >&2
+    exit 1
+  fi
+  if awk '/^Contents$/{exit} /^- Agent-Ready Standard v1\.0$/{bad=1} END{exit bad}' "$file"; then
+    :
+  else
+    echo "FAIL: $file stray top-level Agent-Ready TOC entry before Contents" >&2
+    exit 1
+  fi
+done
+for file in README.txt USER-MANUAL.txt; do
+  if ! awk '/^Contents$/{c=NR} /^- Architecture$/{r=NR} /^- Agent-Ready Standard v1\.0$/{a=NR} /^- Discretionary processes and staff review$/{d=NR} END{exit !(c && r && a && d && c < r && r < a && a < d)}' "$file"; then
+    echo "FAIL: $file Contents Agent-Ready entry placement" >&2
+    exit 1
+  fi
+  if ! awk '/^  - Architecture$/{r=NR} /^  - Agent-Ready Standard v1\.0$/{a=NR} /^  - Discretionary processes and staff review$/{d=NR} END{exit !(r && a && d && r < a && a < d)}' "$file"; then
+    echo "FAIL: $file top TOC Agent-Ready entry placement" >&2
+    exit 1
+  fi
+  if awk '/^Contents$/{exit} /^- Agent-Ready Standard v1\.0$/{bad=1} END{exit bad}' "$file"; then
+    :
+  else
+    echo "FAIL: $file stray top-level Agent-Ready TOC entry before Contents" >&2
+    exit 1
+  fi
 done
 
 echo "VERIFY-DOCS: PASSED"

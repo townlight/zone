@@ -17,6 +17,7 @@ from townlight_core.auth import (
 )
 
 from townlight_zoning import __version__
+from townlight_zoning.agent_ready import mount_zoning_agent_ready
 from townlight_zoning.discretionary import Unavailable, explain, nonconformity_review_note
 from townlight_zoning.parcel_lookup import ParcelLookupError, ParcelLookupRepository, lookup_parcel
 from townlight_zoning.public_ui import render_public_lookup_page
@@ -730,3 +731,6 @@ def _reset_configured_repositories() -> None:
     _rule_lookup_repository = None
     _question_ledger_repository = None
     _reset_staff_workflow_store()
+
+
+mount_zoning_agent_ready(app)
