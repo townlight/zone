@@ -8,12 +8,13 @@ version = "0.2.3"
 description = "Townlight Zoning runtime foundation for parcel-aware zoning and land-use Q&A."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSE-CODE", "LICENSE-DOCS"]
 authors = [
   { name = "Townlight contributors" }
 ]
 dependencies = [
-    "townlight-core==1.3.0.dev6",
+    "townlight-core==1.3.0.dev7",
   "fastapi>=0.135.0,<1.0.0",
   "uvicorn[standard]>=0.30.0,<1.0.0",
 ]
@@ -64,6 +65,7 @@ include = [
   "MILESTONE_8_DONE.md",
   "PRODUCTION_DEPTH_PARCEL_RULE_PERSISTENCE_DONE.md",
   "PRODUCTION_DEPTH_QUESTION_LEDGER_DONE.md",
+  "LICENSE",
   "LICENSE-CODE",
   "LICENSE-DOCS",
 ]

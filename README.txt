@@ -212,7 +212,7 @@ Architecture (plain text)
 Browser, human visitor, or agent
   -> Discovery (robots.txt, llms.txt, public OpenAPI) and public routes (/, /townlight_zoning, planner-review/classify)
   -> Public policy gate and shared rate limiter
-  -> Townlight Core 1.3.0.dev6 agent_ready runtime
+  -> Townlight Core 1.3.0.dev7 agent_ready runtime
 Lookup and question routes (parcels, rules, standards, questions)
   -> Human-only gate (blocks delegated agent tokens)
 Staff shell and staff APIs
@@ -557,11 +557,11 @@ In a new Windows virtual environment, replace the example wheel-directory path w
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     $wheelDir = (Resolve-Path '<built-wheel-directory>').Path
-    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev6-py3-none-any.whl')
+    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev7-py3-none-any.whl')
     python -m pip install (Join-Path $wheelDir 'townlight_zoning-0.2.3-py3-none-any.whl')
     python -c "import townlight_zoning; from importlib.metadata import version; print(version('townlight-zoning'))"
 
-Expected principal import: townlight_zoning; expected distribution version: 0.2.3. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade. This source package installation pins Townlight Core 1.3.0.dev6; the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4.
+Expected principal import: townlight_zoning; expected distribution version: 0.2.3. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade. This source package installation pins Townlight Core 1.3.0.dev7; the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4.
 
 License and responsible use
 

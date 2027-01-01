@@ -10,7 +10,7 @@ Preserve actual product requirements, required CI/release checks, security/data
 safeguards and installed acceptance. Reuse unaffected evidence with its limits.
 
 Current distribution: `townlight-zoning` 0.2.3; principal import:
-`townlight_zoning`. Shared dependency: `townlight-core==1.3.0.dev6` (the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4; unreleased `main` pins 1.3.0.dev6). Use the exact
+`townlight_zoning`. Shared dependency: `townlight-core==1.3.0.dev7` (the signed Windows 1.13.0.3 MSI ships Townlight Core 1.3.0.dev4; unreleased `main` pins 1.3.0.dev7). Use the exact
 coordinated source pins and local candidate wheels in the README; never fabricate
 renamed historical release URLs. Source tests do not establish installed acceptance
 or publication. The original [agent contract](docs/history/pre-naming-2026-11/AGENTS.md)
