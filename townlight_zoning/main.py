@@ -71,6 +71,57 @@ class StaffPrincipal:
     roles: tuple[str, ...]
 
 
+def _require_staff_access(request: Request) -> StaffPrincipal:
+    allowed_roles = {"planner", "staff", "zoning_admin"}
+    config = _staff_trusted_header_config()
+    enforce_trusted_proxy_source(
+        request.client.host if request.client else None,
+        service_name='Townlight Zoning',
+        feature_name="staff workflow access",
+        config=config,
+        trusted_proxy_env_var="TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS",
+    )
+    principal = authorize_trusted_header_roles(
+        request.headers,
+        service_name='Townlight Zoning',
+        feature_name="staff workflow access",
+        principal_header_name=config.principal_header_name,
+        roles_header_name=config.roles_header_name,
+        allowed_roles=allowed_roles,
+        provider_name=config.provider_name,
+    )
+    return StaffPrincipal(subject=principal.subject or "staff", roles=tuple(sorted(principal.roles)))
+
+
+def _optional_staff_principal(request: Request) -> StaffPrincipal | None:
+    """Return the staff principal when trusted staff headers are present, else None."""
+
+    try:
+        return _require_staff_access(request)
+    except HTTPException:
+        return None
+
+
+def _staff_trusted_header_config() -> TrustedHeaderAuthConfig:
+    config = load_trusted_header_auth_config(
+        provider_env_var="TOWNLIGHT_ZONING_STAFF_AUTH_PROVIDER",
+        provider_default="TownlightZoning staff shell",
+        principal_header_env_var="TOWNLIGHT_ZONING_STAFF_PRINCIPAL_HEADER",
+        principal_header_default="X-Townlight-Zoning-Principal",
+        roles_header_env_var="TOWNLIGHT_ZONING_STAFF_ROLES_HEADER",
+        roles_header_default="X-Townlight-Zoning-Role",
+        trusted_proxy_env_var="TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS",
+    )
+    if config.trusted_proxy_cidrs:
+        return config
+    return TrustedHeaderAuthConfig(
+        provider_name=config.provider_name,
+        principal_header_name=config.principal_header_name,
+        roles_header_name=config.roles_header_name,
+        trusted_proxy_cidrs=("127.0.0.1/32", "::1/128"),
+    )
+
+
 @app.get("/")
 def root() -> dict[str, str]:
     """Return current product state without overstating unshipped behavior."""
@@ -80,7 +131,7 @@ def root() -> dict[str, str]:
         "version": __version__,
         "status": "v1 parcel-aware zoning Q&A runtime",
         "message": (
-            "Townlight Zoning v0.2.2 provides deterministic parcel lookup, cited use-rule lookup, cited dimensional prechecks, "
+            "Townlight Zoning v0.2.3 provides deterministic parcel lookup, cited use-rule lookup, cited dimensional prechecks, "
             "resident zoning Q&A with refusal and escalation rules, staff workflow APIs, optional database-backed parcel/rule and question-ledger records, "
             "canonical zoning schema migrations, adversarial local integration mocks, an accessible resident UI, and a staff workflow UI shell. "
             "It does not make zoning determinations, give legal advice, replace planner review, or call live external systems by default."
@@ -109,7 +160,9 @@ def public_townlight_zoning_page() -> str:
 
 
 @app.get("/townlight_zoning/staff", response_class=HTMLResponse)
-def staff_townlight_zoning_page() -> str:
+def staff_townlight_zoning_page(
+    _principal: Annotated[StaffPrincipal, Depends(_require_staff_access)],
+) -> str:
     """Return the staff workflow shell without exposing staff data in HTML."""
 
     return render_staff_workspace_page()
@@ -175,50 +228,8 @@ class FlaggedAnswerImproveRequest(BaseModel):
     improvement_notes: str = Field(min_length=1, max_length=1000)
 
 
-def _require_staff_access(request: Request) -> StaffPrincipal:
-    allowed_roles = {"planner", "staff", "zoning_admin"}
-    config = _staff_trusted_header_config()
-    enforce_trusted_proxy_source(
-        request.client.host if request.client else None,
-        service_name='Townlight Zoning',
-        feature_name="staff workflow access",
-        config=config,
-        trusted_proxy_env_var="TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS",
-    )
-    principal = authorize_trusted_header_roles(
-        request.headers,
-        service_name='Townlight Zoning',
-        feature_name="staff workflow access",
-        principal_header_name=config.principal_header_name,
-        roles_header_name=config.roles_header_name,
-        allowed_roles=allowed_roles,
-        provider_name=config.provider_name,
-    )
-    return StaffPrincipal(subject=principal.subject or "staff", roles=tuple(sorted(principal.roles)))
-
-
-def _staff_trusted_header_config() -> TrustedHeaderAuthConfig:
-    config = load_trusted_header_auth_config(
-        provider_env_var="TOWNLIGHT_ZONING_STAFF_AUTH_PROVIDER",
-        provider_default="TownlightZoning staff shell",
-        principal_header_env_var="TOWNLIGHT_ZONING_STAFF_PRINCIPAL_HEADER",
-        principal_header_default="X-Townlight-Zoning-Principal",
-        roles_header_env_var="TOWNLIGHT_ZONING_STAFF_ROLES_HEADER",
-        roles_header_default="X-Townlight-Zoning-Role",
-        trusted_proxy_env_var="TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS",
-    )
-    if config.trusted_proxy_cidrs:
-        return config
-    return TrustedHeaderAuthConfig(
-        provider_name=config.provider_name,
-        principal_header_name=config.principal_header_name,
-        roles_header_name=config.roles_header_name,
-        trusted_proxy_cidrs=("127.0.0.1/32", "::1/128"),
-    )
-
-
 @app.post("/api/v1/townlight_zoning/parcels/lookup")
-def parcel_lookup(request: ParcelLookupRequest) -> dict[str, object]:
+def parcel_lookup(request: ParcelLookupRequest, http_request: Request) -> dict[str, object]:
     if not request.parcel_number and not request.address:
         raise HTTPException(
             status_code=422,
@@ -228,7 +239,12 @@ def parcel_lookup(request: ParcelLookupRequest) -> dict[str, object]:
             },
         )
 
-    result = _lookup_parcel(parcel_number=request.parcel_number, address=request.address)
+    allow_database = _optional_staff_principal(http_request) is not None
+    result = _lookup_parcel(
+        parcel_number=request.parcel_number,
+        address=request.address,
+        allow_database=allow_database,
+    )
     if isinstance(result, ParcelLookupError):
         raise HTTPException(status_code=404, detail={"message": result.message, "fix": result.fix})
 
@@ -244,7 +260,10 @@ def parcel_lookup(request: ParcelLookupRequest) -> dict[str, object]:
 
 
 @app.post("/api/v1/townlight_zoning/rules/use")
-def use_rule_lookup(request: UseRuleLookupRequest) -> dict[str, str]:
+def use_rule_lookup(
+    request: UseRuleLookupRequest,
+    _principal: Annotated[StaffPrincipal, Depends(_require_staff_access)],
+) -> dict[str, str]:
     result = _lookup_use_rule(zone_code=request.zone_code, use=request.use)
     if isinstance(result, RuleLookupError):
         raise HTTPException(status_code=404, detail={"message": result.message, "fix": result.fix})
@@ -259,7 +278,10 @@ def use_rule_lookup(request: UseRuleLookupRequest) -> dict[str, str]:
 
 
 @app.post("/api/v1/townlight_zoning/rules/dimensional")
-def dimensional_rule_lookup(request: DimensionalRuleLookupRequest) -> dict[str, str]:
+def dimensional_rule_lookup(
+    request: DimensionalRuleLookupRequest,
+    _principal: Annotated[StaffPrincipal, Depends(_require_staff_access)],
+) -> dict[str, str]:
     result = _lookup_dimensional_rule(zone_code=request.zone_code, rule_type=request.rule_type)
     if isinstance(result, RuleLookupError):
         raise HTTPException(status_code=404, detail={"message": result.message, "fix": result.fix})
@@ -281,7 +303,10 @@ class DiscretionaryExplanationRequest(BaseModel):
 
 
 @app.post("/api/v1/townlight_zoning/standards/process-explanation")
-def discretionary_explanation(request: DiscretionaryExplanationRequest) -> dict[str, object]:
+def discretionary_explanation(
+    request: DiscretionaryExplanationRequest,
+    _principal: Annotated[StaffPrincipal, Depends(_require_staff_access)],
+) -> dict[str, object]:
     """Explain the variance/CUP process a question is about, with citations.
 
     Returns an explicit ``unavailable`` payload when the loaded rule dataset cannot
@@ -327,7 +352,10 @@ def _process_source(section):
         return None
     from datetime import date
 
-    import townlight_code.main as code
+    try:
+        import townlight_code.main as code
+    except ImportError:
+        return None
     try:
         lookup = code.SECTION_STORE.lookup_section(section, as_of=date.today())
         source = code._get_source_store().get(lookup["version"]["source_id"])
@@ -352,17 +380,33 @@ def _rules_for_explanation():
 
 
 @app.post("/api/v1/townlight_zoning/questions/answer")
-def zone_question_answer(request: ZoneQuestionRequest) -> dict[str, object]:
+def zone_question_answer(request: ZoneQuestionRequest, http_request: Request) -> dict[str, object]:
+    allow_database = _optional_staff_principal(http_request) is not None
+
+    def _use_lookup(*, zone_code: str, use: str):
+        return _lookup_use_rule(zone_code=zone_code, use=use, allow_database=allow_database)
+
+    def _dimensional_lookup(*, zone_code: str, rule_type: str):
+        return _lookup_dimensional_rule(
+            zone_code=zone_code,
+            rule_type=rule_type,
+            allow_database=allow_database,
+        )
+
     result = answer_zoning_question(
         zone_code=request.zone_code,
         question=request.question,
-        use_rule_lookup=_lookup_use_rule,
-        dimensional_rule_lookup=_lookup_dimensional_rule,
+        use_rule_lookup=_use_lookup,
+        dimensional_rule_lookup=_dimensional_lookup,
     )
-    ledger_record = _record_zone_question(
-        zone_code=request.zone_code,
-        question=request.question,
-        result=result,
+    ledger_record = (
+        _record_zone_question(
+            zone_code=request.zone_code,
+            question=request.question,
+            result=result,
+        )
+        if allow_database
+        else None
     )
     return {
         "status": result.status,
@@ -614,20 +658,22 @@ def _get_staff_workflow_store() -> StaffWorkflowStore:
     return _staff_workflow_store
 
 
-def _lookup_parcel(*, parcel_number: str | None = None, address: str | None = None):
-    if _parcel_rule_database_url() is None:
+def _lookup_parcel(
+    *, parcel_number: str | None = None, address: str | None = None, allow_database: bool = True
+):
+    if not allow_database or _parcel_rule_database_url() is None:
         return lookup_parcel(parcel_number=parcel_number, address=address)
     return _get_parcel_repository().lookup(parcel_number=parcel_number, address=address)
 
 
-def _lookup_use_rule(*, zone_code: str, use: str):
-    if _parcel_rule_database_url() is None:
+def _lookup_use_rule(*, zone_code: str, use: str, allow_database: bool = True):
+    if not allow_database or _parcel_rule_database_url() is None:
         return lookup_use_rule(zone_code=zone_code, use=use)
     return _get_rule_repository().lookup_use_rule(zone_code=zone_code, use=use)
 
 
-def _lookup_dimensional_rule(*, zone_code: str, rule_type: str):
-    if _parcel_rule_database_url() is None:
+def _lookup_dimensional_rule(*, zone_code: str, rule_type: str, allow_database: bool = True):
+    if not allow_database or _parcel_rule_database_url() is None:
         return lookup_dimensional_rule(zone_code=zone_code, rule_type=rule_type)
     return _get_rule_repository().lookup_dimensional_rule(zone_code=zone_code, rule_type=rule_type)
 

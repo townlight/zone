@@ -103,6 +103,9 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     assert payload["service"] == "townlight_zoning"
     assert payload["version"] == __version__
     assert payload["townlight_core_version"] == CORE_VERSION
+    root = client.get("/")
+    assert root.status_code == 200
+    assert "Townlight Zoning v0.2.3 provides" in root.json()["message"]
 
     robots = client.get("/robots.txt")
     assert robots.status_code == 200
@@ -152,12 +155,14 @@ def test_discovery_endpoints_and_public_openapi() -> None:
     assert "## Operator Control Surface Status" in llms.text
     assert "Turning public agent access off also returns 403" in llms.text
     assert "Staff workflow routes" in llms.text
+    assert "are blocked for agent Bearer tokens and require trusted staff proxy headers" in llms.text
     assert "Deterministic lookup and question routes" in llms.text
-    assert "have no login check and are blocked for agent Bearer tokens" in llms.text
-    assert "When `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` is configured they open the configured database" in llms.text
-    assert "recording resident answers in the question ledger" in llms.text
+    assert "are blocked for agent Bearer tokens. `rules/use`, `rules/dimensional`, and `standards/process-explanation` require trusted staff proxy headers" in llms.text
+    assert "`parcels/lookup` and `questions/answer` stay reachable without login for the public page and use the sample dataset only" in llms.text
+    assert "only for callers presenting trusted staff proxy headers." in llms.text
     assert "The public page needs `parcels/lookup` and `questions/answer`." in llms.text
     assert "If you use that page, add a rate limit at the gateway. Do not block them." in llms.text
+    assert "keep their own access rules" in llms.text
     assert (
         "API docs (`/openapi.json`, `/docs`, `/redoc`, `/docs/oauth2-redirect`) are "
         "blocked for agent Bearer tokens." in llms.text
@@ -231,7 +236,8 @@ def test_install_manifest_and_agent_api_doc_present() -> None:
     assert "zoning_health" in agent_api
     assert "TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS" in agent_api
     assert "TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL" in agent_api
-    assert "with or without a database" in agent_api
+    assert "stay reachable without login for the public page" in agent_api
+    assert "require trusted staff proxy headers" in agent_api
 
 
 def test_public_agents_off_switch_blocks_shared_public_routes() -> None:
@@ -256,7 +262,7 @@ def test_public_agents_off_switch_blocks_shared_public_routes() -> None:
     assert client.get("/health").status_code == 200
     assert client.get("/robots.txt").status_code == 200
 
-    # Excluded lookup, question, and staff routes keep working while public agents are off.
+    # Excluded lookup and question routes stay reachable for the public page while public agents are off.
     lookup = client.post(
         "/api/v1/townlight_zoning/parcels/lookup",
         json={"parcel_number": "100-200-300"},
@@ -267,7 +273,11 @@ def test_public_agents_off_switch_blocks_shared_public_routes() -> None:
         json={"zone_code": "R-2", "question": "Can I build an ADU?"},
     )
     assert question.status_code == 200, question.text
-    assert client.get("/townlight_zoning/staff").status_code == 200
+    # The staff shell page requires trusted staff proxy headers from an approved proxy.
+    staff_page = client.get("/townlight_zoning/staff")
+    assert staff_page.status_code == 403, staff_page.text
+    assert "approved proxy" in staff_page.json()["detail"]["message"]
+    assert operator_client.get("/townlight_zoning/staff", headers=STAFF_HEADERS).status_code == 200
 
 
 def test_public_rate_limit_shared_bucket_and_exemptions() -> None:
@@ -531,24 +541,88 @@ def test_lookup_routes_human_only_and_public_compute_stateless_with_database_con
             assert agent_client.get(path, headers=agent_headers).status_code == 200, path
         assert not db_path.exists(), "Public routes must not open or create the configured database."
 
-        # The excluded lookup route has no login check and opens/seeds the configured database.
+        # Unauthenticated lookup and question routes stay reachable for the public page
+        # but use the sample dataset only and never open or write the configured database.
         lookup = agent_client.post(
             "/api/v1/townlight_zoning/parcels/lookup",
             json={"parcel_number": "100-200-300"},
         )
         assert lookup.status_code == 200, lookup.text
-        assert db_path.exists()
+        assert lookup.json()["source"].startswith("Sample fixture")
+        assert not db_path.exists(), "Unauthenticated lookup must not open the configured database."
 
-        # The excluded question route records a ledger entry when the database is configured.
         question = agent_client.post(
             "/api/v1/townlight_zoning/questions/answer",
             json={"zone_code": "R-2", "question": "Can I build an ADU?"},
         )
         assert question.status_code == 200, question.text
-        assert question.json()["ledger_record_id"] is not None
+        assert question.json()["ledger_record_id"] is None
+        assert not db_path.exists(), "Unauthenticated Q&A must not open the configured database."
+
+        # Authenticated staff lookup opens/seeds the configured database.
+        staff_lookup = operator_client.post(
+            "/api/v1/townlight_zoning/parcels/lookup",
+            headers=STAFF_HEADERS,
+            json={"parcel_number": "100-200-300"},
+        )
+        assert staff_lookup.status_code == 200, staff_lookup.text
+        assert db_path.exists()
+
+        # Authenticated staff question answers record a ledger entry when the database is configured.
+        staff_question = operator_client.post(
+            "/api/v1/townlight_zoning/questions/answer",
+            headers=STAFF_HEADERS,
+            json={"zone_code": "R-2", "question": "Can I build an ADU?"},
+        )
+        assert staff_question.status_code == 200, staff_question.text
+        assert staff_question.json()["ledger_record_id"] is not None
     finally:
         main_module._reset_configured_repositories()
         main_module._parcel_rule_db_url = None
+
+
+def test_staff_lookup_routes_and_staff_page_require_trusted_staff_headers() -> None:
+    operator_client = _operator_client()
+    untrusted_client = _client("203.0.113.11")
+
+    routes = (
+        ("POST", "/api/v1/townlight_zoning/rules/use", {"zone_code": "R-2", "use": "adu"}),
+        (
+            "POST",
+            "/api/v1/townlight_zoning/rules/dimensional",
+            {"zone_code": "R-2", "rule_type": "front_setback"},
+        ),
+        (
+            "POST",
+            "/api/v1/townlight_zoning/standards/process-explanation",
+            {"question": "Variance question about my side setback", "zone_code": "R-2"},
+        ),
+        ("GET", "/townlight_zoning/staff", None),
+    )
+    for method, path, payload in routes:
+        missing = operator_client.request(method, path, json=payload)
+        assert missing.status_code == 401, (path, missing.status_code, missing.text)
+        spoofed = untrusted_client.request(method, path, headers=STAFF_HEADERS, json=payload)
+        assert spoofed.status_code == 403, (path, spoofed.status_code, spoofed.text)
+        assert "approved proxy" in spoofed.json()["detail"]["message"]
+        allowed = operator_client.request(method, path, headers=STAFF_HEADERS, json=payload)
+        assert allowed.status_code == 200, (path, allowed.status_code, allowed.text)
+
+
+def test_process_source_returns_none_without_townlight_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "townlight_code" or name.startswith("townlight_code."):
+            raise ImportError("townlight_code is not installed")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    assert main_module._process_source("18.20.050") is None
 
 
 def test_operator_auth_requires_trusted_staff_proxy_headers() -> None:

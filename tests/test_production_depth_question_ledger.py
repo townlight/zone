@@ -13,7 +13,8 @@ from townlight_zoning.rule_lookup import (
     use_rule_lookup_records,
 )
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 50000))
+STAFF_HEADERS = {"X-Townlight-Zoning-Principal": "planner@example.gov", "X-Townlight-Zoning-Role": "staff"}
 
 
 def _reset_repositories() -> None:
@@ -50,6 +51,7 @@ def test_question_api_uses_configured_rule_database_and_records_ledger(monkeypat
         response = client.post(
             "/api/v1/townlight_zoning/questions/answer",
             json={"zone_code": "MX-1", "question": "Can I build an ADU?"},
+            headers=STAFF_HEADERS,
         )
     finally:
         _reset_repositories()
@@ -79,6 +81,7 @@ def test_question_ledger_records_refusals_with_actionable_reason(monkeypatch, tm
         response = client.post(
             "/api/v1/townlight_zoning/questions/answer",
             json={"zone_code": "MX-1", "question": "Can I build an ADU?"},
+            headers=STAFF_HEADERS,
         )
     finally:
         _reset_repositories()
@@ -167,6 +170,7 @@ def test_configured_question_lookup_does_not_seed_sample_rules(monkeypatch, tmp_
         response = client.post(
             "/api/v1/townlight_zoning/questions/answer",
             json={"zone_code": "MX-1", "question": "Can I build an ADU?"},
+            headers=STAFF_HEADERS,
         )
     finally:
         _reset_repositories()

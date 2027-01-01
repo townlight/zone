@@ -3,6 +3,8 @@ from fastapi.testclient import TestClient
 from townlight_zoning.main import app
 
 client = TestClient(app)
+staff_client = TestClient(app, client=("127.0.0.1", 50000))
+STAFF_HEADERS = {"X-Townlight-Zoning-Principal": "planner@example.gov", "X-Townlight-Zoning-Role": "staff"}
 
 
 def test_public_ui_route_returns_accessible_html() -> None:
@@ -50,7 +52,7 @@ def test_public_ui_keeps_boundaries_actionable_and_honest() -> None:
 
 
 def test_staff_ui_route_returns_browser_shell_without_embedded_staff_data() -> None:
-    response = client.get("/townlight_zoning/staff")
+    response = staff_client.get("/townlight_zoning/staff", headers=STAFF_HEADERS)
     text = response.text
 
     assert response.status_code == 200

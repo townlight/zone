@@ -5,9 +5,10 @@
 
 ## [Unreleased]
 
+- Closed pre-existing repository debt: the staff shell page (`/townlight_zoning/staff`) and the `rules/use`, `rules/dimensional`, and `standards/process-explanation` routes now require trusted staff proxy headers (`X-Townlight-Zoning-Principal` and `X-Townlight-Zoning-Role` with role `planner`, `staff`, or `zoning_admin`) from `TOWNLIGHT_ZONING_STAFF_TRUSTED_PROXY_CIDRS` (loopback by default); `parcels/lookup` and `questions/answer` stay reachable without login for the public page and use the sample dataset only, opening or writing `TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL` only for callers presenting trusted staff proxy headers; `standards/process-explanation` returns `unavailable` instead of raising `ImportError` when the optional `townlight_code` package is not installed; the root status message reports `v0.2.3`.
 - Add ForkCommons Agent-Ready Standard v1.0 runtime wiring (`townlight_zoning/agent_ready.py`): `/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`, public-agent policy and shared rate limit, operator policy/token/audit endpoints, `POST /api/v1/agent/mcp` (tool `zoning_health`), and human-only gates for lookup/question routes, staff routes, operator controls, and API docs.
 - Add `install-manifest.json` (Level 1 tagged Windows 1.13.0.3, Level 3 unreleased `main`), `docs/AGENT-API.md`, and `docs/llms.txt`.
-- Pin `townlight-core==1.3.0.dev5`, raise the FastAPI lower bound to `>=0.135.0,<1.0.0`, and add a SHA-pinned `agent-manifest` CI job.
+- Pin `townlight-core==1.3.0.dev6`, raise the FastAPI lower bound to `>=0.135.0,<1.0.0`, and add a SHA-pinned `agent-manifest` CI job.
 - Update README, user manual, landing page, `AGENTS.md`, and `verify-docs.sh`; add `tests/conftest.py` and `tests/test_agent_ready.py`.
 
 

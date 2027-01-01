@@ -7,7 +7,8 @@ from townlight_zoning.main import app
 from townlight_zoning.parcel_lookup import ParcelLookupRepository
 from townlight_zoning.rule_lookup import DIMENSIONAL_RULES, USE_RULES, RuleLookupRepository
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 50000))
+STAFF_HEADERS = {"X-Townlight-Zoning-Principal": "planner@example.gov", "X-Townlight-Zoning-Role": "staff"}
 
 
 def test_parcel_and_rule_records_persist_seeded_lookup_data(tmp_path) -> None:
@@ -40,14 +41,17 @@ def test_api_uses_configured_parcel_rule_database(monkeypatch, tmp_path) -> None
         parcel_response = client.post(
             "/api/v1/townlight_zoning/parcels/lookup",
             json={"address": "123 main st"},
+            headers=STAFF_HEADERS,
         )
         use_response = client.post(
             "/api/v1/townlight_zoning/rules/use",
             json={"zone_code": "r-2", "use": "ADU"},
+            headers=STAFF_HEADERS,
         )
         dimensional_response = client.post(
             "/api/v1/townlight_zoning/rules/dimensional",
             json={"zone_code": "R-2", "rule_type": "height"},
+            headers=STAFF_HEADERS,
         )
     finally:
         if main_module._parcel_lookup_repository is not None:

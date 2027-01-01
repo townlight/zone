@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 
 from townlight_zoning.main import app
 
+STAFF_HEADERS = {"X-Townlight-Zoning-Principal": "planner@example.gov", "X-Townlight-Zoning-Role": "staff"}
+
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -37,13 +39,13 @@ def client(tmp_path, monkeypatch):
                 'body_text':'Conditional use permit applications require discretionary review and conditions may be imposed.'}}
         return None
     monkeypatch.setattr(main,'_process_source',source)
-    with TestClient(app) as test_client:
+    with TestClient(app, client=("127.0.0.1", 50000)) as test_client:
         yield test_client
 
 
 def explain(client, **body):
     body.setdefault('process_section', 'synthetic-cup' if 'conditional use' in body.get('question','') else 'synthetic-variance')
-    response = client.post("/api/v1/townlight_zoning/standards/process-explanation", json=body)
+    response = client.post("/api/v1/townlight_zoning/standards/process-explanation", json=body, headers=STAFF_HEADERS)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -125,20 +127,20 @@ def test_no_zone_code_states_that_no_standard_could_be_cited(client):
 
 def test_existing_rules_and_parcel_endpoints_still_answer(client):
     use = client.post("/api/v1/townlight_zoning/rules/use",
-                      json={"zone_code": "R-2", "use": "adu"})
+                      json={"zone_code": "R-2", "use": "adu"}, headers=STAFF_HEADERS)
     assert use.status_code == 200, use.text
     assert use.json()["citation"].startswith("CMC")
     dim = client.post("/api/v1/townlight_zoning/rules/dimensional",
-                      json={"zone_code": "R-2", "rule_type": "front_setback"})
+                      json={"zone_code": "R-2", "rule_type": "front_setback"}, headers=STAFF_HEADERS)
     assert dim.status_code == 200, dim.text
     assert dim.json()["value"] == "20 feet minimum"
     parcel = client.post("/api/v1/townlight_zoning/parcels/lookup",
-                         json={"parcel_number": "100-200-300"})
+                         json={"parcel_number": "100-200-300"}, headers=STAFF_HEADERS)
     assert parcel.status_code == 200, parcel.text
     # The shipped parcel contract nests zone context: {"zone": {"code", "name"}}.
     assert parcel.json()["zone"]["code"] == "R-2"
     missing = client.post("/api/v1/townlight_zoning/parcels/lookup",
-                          json={"parcel_number": "999-999-999"})
+                          json={"parcel_number": "999-999-999"}, headers=STAFF_HEADERS)
     assert missing.status_code == 404
 
 

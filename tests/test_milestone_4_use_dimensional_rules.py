@@ -9,7 +9,8 @@ from townlight_zoning.rule_lookup import (
     lookup_use_rule,
 )
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 50000))
+STAFF_HEADERS = {"X-Townlight-Zoning-Principal": "planner@example.gov", "X-Townlight-Zoning-Role": "staff"}
 
 
 def test_use_rule_lookup_normalizes_zone_and_use() -> None:
@@ -38,7 +39,11 @@ def test_dimensional_rule_lookup_returns_citation() -> None:
 
 
 def test_use_rule_api_success_shape() -> None:
-    response = client.post("/api/v1/townlight_zoning/rules/use", json={"zone_code": "R-2", "use": "restaurant"})
+    response = client.post(
+        "/api/v1/townlight_zoning/rules/use",
+        json={"zone_code": "R-2", "use": "restaurant"},
+        headers=STAFF_HEADERS,
+    )
 
     assert response.status_code == 200
     payload = response.json()
@@ -52,6 +57,7 @@ def test_dimensional_rule_api_success_shape() -> None:
     response = client.post(
         "/api/v1/townlight_zoning/rules/dimensional",
         json={"zone_code": "R-2", "rule_type": "front_setback"},
+        headers=STAFF_HEADERS,
     )
 
     assert response.status_code == 200
@@ -61,7 +67,11 @@ def test_dimensional_rule_api_success_shape() -> None:
 
 
 def test_rule_apis_return_actionable_404() -> None:
-    response = client.post("/api/v1/townlight_zoning/rules/use", json={"zone_code": "R-2", "use": "airport"})
+    response = client.post(
+        "/api/v1/townlight_zoning/rules/use",
+        json={"zone_code": "R-2", "use": "airport"},
+        headers=STAFF_HEADERS,
+    )
 
     assert response.status_code == 404
     assert "Try zone_code" in response.json()["detail"]["fix"]
