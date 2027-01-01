@@ -223,7 +223,7 @@ flowchart LR
     Client --> MCP[Delegated MCP: POST /api/v1/agent/mcp]
     Discovery --> Policy[Public policy gate and shared rate limiter]
     Public --> Policy
-    Policy --> Core[Townlight Core 1.3.0.dev6 agent_ready runtime]
+    Policy --> Core[Townlight Core 1.3.0.dev7 agent_ready runtime]
     Lookup --> HumanGate[Human-only gate: blocks delegated agent tokens]
     Staff --> HumanGate
     Operator --> StaffProxy[Trusted staff proxy headers]

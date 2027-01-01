@@ -208,7 +208,7 @@ Architecture (plain text)
 Browser, human visitor, or agent
   -> Discovery (robots.txt, llms.txt, public OpenAPI) and public routes (/, /townlight_zoning, planner-review/classify)
   -> Public policy gate and shared rate limiter
-  -> Townlight Core 1.3.0.dev6 agent_ready runtime
+  -> Townlight Core 1.3.0.dev7 agent_ready runtime
 Lookup and question routes (parcels, rules, standards, questions)
   -> Human-only gate (blocks delegated agent tokens)
 Staff shell and staff APIs

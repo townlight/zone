@@ -602,7 +602,8 @@ def improve_flagged_answer_review(
 
 
 def _parcel_rule_database_url() -> str | None:
-    return os.environ.get("TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL")
+    raw = os.environ.get("TOWNLIGHT_ZONING_PARCEL_RULE_DB_URL")
+    return raw.strip() or None if raw is not None else None
 
 
 def _get_parcel_repository() -> ParcelLookupRepository:
